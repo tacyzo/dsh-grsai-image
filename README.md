@@ -9,7 +9,10 @@
 
 **Language**: [中文](README.md) · [English](README.en.md)
 
-> **本仓库是 fork，已改为 grsai 原生协议**
+> **来源**：本仓库 fork 自 [544244857/dsh-image2-plugin](https://github.com/544244857/dsh-image2-plugin)（MIT，原作者 544244857），在此基础上独立维护并改为 grsai 原生协议。
+> 本仓库的后续修改、发布与维护由 tacyzo 负责，不保证与上游同步，也不代表上游项目。
+>
+> **与上游的主要区别**
 >
 > - 文生图与图生图统一走 `POST /v1/api/generate`，提交后按 `pollIntervalMs` 轮询 `GET /v1/api/result?id=<id>`，直到 `succeeded` / `failed` / `violation`
 > - 参考图以 base64 data URL 放进 `images` 数组，不再走 OpenAI 的 `/images/edits` 或 `multipart/form-data`
@@ -167,9 +170,15 @@ npm test
 - `test/client.js`：在沙箱中加载 `lib/client.js`，验证客户端模块 id、`slots` 注入、`plugins.row.config` 注册键，以及 UI 字段与 Host `Config` schema 完全一致。
 - 测试不需要网络与生图额度。
 
+## 来源与致谢
+
+- 原始项目：[544244857/dsh-image2-plugin](https://github.com/544244857/dsh-image2-plugin)，作者 544244857，MIT License。
+- 本仓库基于原始项目独立演进：grsai 原生异步协议、参考图 base64 传递、配置项与设置页、安全性校验、测试体系以及 DSH 0.3 兼容性改动均由当前仓库独立维护；不跟随上游自动同步，也不代表上游项目。
+- 原始项目的版权声明保留在 [LICENSE](LICENSE) 中。
+
 ## 许可
 
-MIT © 2026 544244857。
+MIT License；原始项目版权 © 2026 544244857，完整文本见 [LICENSE](LICENSE)。
 
 ---
 

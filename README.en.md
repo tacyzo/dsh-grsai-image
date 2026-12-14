@@ -9,7 +9,10 @@
 
 **Language**: [中文](README.md) · English
 
-> **This repository is a fork using the grsai-native protocol.**
+> **Origin**: This repository is a fork of [544244857/dsh-image2-plugin](https://github.com/544244857/dsh-image2-plugin) (MIT, original author 544244857), independently maintained and refactored to use the grsai-native protocol.
+> Later changes, releases and maintenance are handled by tacyzo; this repository does not track upstream automatically and is not the upstream project itself.
+>
+> **What differs from upstream**
 >
 > - Text-to-image and image-to-image both use `POST /v1/api/generate`; the plugin then polls `GET /v1/api/result?id=<id>` every `pollIntervalMs` until `succeeded` / `failed` / `violation`.
 > - Reference images travel as base64 data URLs in the `images` array instead of OpenAI `/images/edits` multipart uploads.
@@ -167,9 +170,15 @@ npm test
 - `test/client.js` loads `lib/client.js` in a sandbox and verifies the module id, `slots` injection, `plugins.row.config` key and parity between the UI fields and the Host `Config` schema.
 - No network access or image quota is required.
 
+## Origin & Acknowledgements
+
+- Original project: [544244857/dsh-image2-plugin](https://github.com/544244857/dsh-image2-plugin), by 544244857, MIT License.
+- This repository is independently evolved from that project: the grsai-native asynchronous protocol, base64 reference images, configuration and settings UI, safety checks, test suite and DSH 0.3 compatibility changes are maintained here. It does not automatically sync with upstream and does not represent the upstream project.
+- The original copyright notice is retained in [LICENSE](LICENSE).
+
 ## License
 
-MIT © 2026 544244857.
+MIT License; original project copyright © 2026 544244857. Full text in [LICENSE](LICENSE).
 
 ---
 
