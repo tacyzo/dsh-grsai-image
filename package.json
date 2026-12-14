@@ -1,7 +1,7 @@
 {
   "name": "dsh-grsai-image",
-  "version": "0.10.0",
-  "description": "DeepSeek Harness bundle that exposes a grsai-native image API (POST /v1/api/generate) as the image2_generate tool for text-to-image and image-to-image, with inline media previews.",
+  "version": "0.11.0",
+  "description": "DeepSeek Harness bundle that exposes a grsai-native image API (POST /v1/api/generate) as the image2_generate tool for text-to-image and image-to-image.",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -9,9 +9,18 @@
     "./client": "./lib/client.js",
     "./package.json": "./package.json"
   },
-  "engines": { "node": ">=22.15" },
+  "engines": {
+    "node": ">=22.15"
+  },
   "icon": "./icon.png",
-  "files": ["index.js", "lib/client.js", "cordis.patch.yml", "icon.png", "README.md", "README.en.md"],
+  "files": [
+    "index.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "icon.png",
+    "README.md",
+    "README.en.md"
+  ],
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -24,10 +33,10 @@
     "image-editing",
     "image-generation",
     "ai-image",
+    "grsai",
     "image-relay",
-    "openai-compatible",
-    "inline-media",
-    "web-ui"
+    "web-ui",
+    "tool"
   ],
   "license": "MIT",
   "author": "544244857",
@@ -39,35 +48,48 @@
   "bugs": {
     "url": "https://github.com/tacyzo/dsh-grsai-image/issues"
   },
+  "scripts": {
+    "test": "node test/smoke.js && node test/client.js"
+  },
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
     "client": {
       "platform": "web",
-      "inject": ["@deepseek-ai/dsh-client-ui-plugin-manager"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-rc.1",
-    "@deepseek-ai/dsh-tools": ">=0.0.1-rc.1 <0.3.0 || ^0.2.1-rc.1",
-    "@deepseek-ai/schemastery": "^3.18.4",
-    "react": "^18.2.0"
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": "*",
+    "react": "*"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/cordis": { "optional": true },
-    "@deepseek-ai/dsh-client-ui-plugin-manager": { "optional": true },
-    "@deepseek-ai/dsh-tools": { "optional": true },
-    "@deepseek-ai/schemastery": { "optional": true },
-    "react": { "optional": true }
-  },
-  "dependencies": {
-    "@wisdoverse/dsh-inline-media-viewer": "1.0.12"
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-plugin-manager": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/schemastery": "^3.18.4",
-    "@deepseek-ai/dsh-tools": ">=0.0.1-rc.1 <0.3.0"
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/schemastery": "3.20.0"
   }
 }

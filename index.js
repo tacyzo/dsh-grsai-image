@@ -23,7 +23,7 @@ export const Config = Schema.object({
   pollIntervalMs: Schema.number().min(500).max(60000).default(3000).description('How often to ask the relay for the task status while it is still running.').volatile(),
 })
 
-const MIME_BY_EXTENSION = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
+const SOURCE_MIME_BY_EXTENSION = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }
 const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 
@@ -35,7 +35,7 @@ const RATIO_PATTERN = /^\d+:\d+$/
 
 function resolveAspectRatio(requested) {
   const value = typeof requested === 'string' ? requested.trim() : ''
-  if (value === '') return 'auto'
+  if (value === '' || value.toLowerCase() === 'auto') return 'auto'
   const pixels = value.replace(/[×*]/g, 'x')
   if (PIXEL_PATTERN.test(pixels)) return pixels
   if (RATIO_PATTERN.test(value)) return value
@@ -87,7 +87,7 @@ function assertInside(root, output) {
 }
 
 async function safeOutputRoot(outputDir, exec) {
-  const root = await realpath(exec?.agent?.session.header.cwd || process.cwd())
+  const root = await realpath(exec?.agent?.session?.header?.cwd || exec?.cwd || process.cwd())
   const output = path.resolve(root, outputDir)
   assertInside(root, output)
   let ancestor = output
@@ -174,7 +174,7 @@ function currentConfig(config) {
 // against the session project exactly like the output root, and let the magic bytes
 // decide the media type: a mislabelled extension cannot poison the upload.
 async function readSourceImage(reference, exec) {
-  const root = await realpath(exec?.agent?.session.header.cwd || process.cwd())
+  const root = await realpath(exec?.agent?.session?.header?.cwd || exec?.cwd || process.cwd())
   const resolved = path.resolve(root, reference)
   const info = await stat(resolved).catch(() => {
     throw new Error('Source image not found: ' + resolved)
@@ -182,7 +182,9 @@ async function readSourceImage(reference, exec) {
   if (!info.isFile()) throw new Error('Source image is not a file: ' + resolved)
   if (info.size > MAX_SOURCE_IMAGE_BYTES) throw new Error('Source image is larger than 20 MB: ' + resolved)
   const bytes = await readFile(resolved)
-  return { bytes, mime: MIME_BY_EXTENSION[imageExtension(bytes, 'Source image')], name: path.basename(resolved), resolved }
+  const mime = SOURCE_MIME_BY_EXTENSION[imageExtension(bytes, 'Source image')]
+  if (mime === undefined) throw new Error('Source image must be a PNG, JPEG or WebP file: ' + resolved)
+  return { bytes, mime, name: path.basename(resolved), resolved }
 }
 
 export function apply(ctx, config) {
@@ -323,7 +325,7 @@ export function apply(ctx, config) {
         } catch {
           throw new Error('Result query returned invalid JSON (HTTP ' + consult.status + '): ' + consultText.slice(0, 160).replace(/\s+/g, ' '))
         }
-        if (!consult.ok) throw relayFailure(polled, consult.status)
+        if (!consult.ok || polled?.status === 'failed' || polled?.status === 'violation') throw relayFailure(polled, consult.status)
         body = polled
       }
       exec?.signal?.throwIfAborted()

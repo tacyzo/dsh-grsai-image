@@ -2,6 +2,33 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 0.11.0 — 2026-12-14
+
+### 兼容性
+
+- **适配 DeepSeek Harness `0.3.0-rc.2`，并避免未来版本被版本门禁误杀**：`peerDependencies` 中的 DSH 相关包改为可选 `*` 范围，不再写死 `0.2.1` 上限；移除过时的 `@deepseek-ai/dsh-tools` devDependency 范围；清单增加 `dsh.manifestVersion: 1`。
+- **移除运行时依赖 `@wisdoverse/dsh-inline-media-viewer@1.0.12`**：上游仅声明支持 DSH 0.2.x，未适配 0.3。现在插件零运行时依赖，安装更干净；DSH 0.3 中由 agent 用 Markdown 图片语法展示生成结果。
+- 增强 `session.header.cwd` 读取：增加可选链并支持 `exec.cwd` 回退，降低未来 DSH 调整执行上下文结构的影响。
+
+### 修复
+
+- 修复 `aspectRatio: "auto"` 被错误拒绝的问题；现在空值、`auto`（不区分大小写）、比例与像素格式均可用。
+- 修复轮询返回 `status: "failed"` 或 `"violation"` 时不会立即报错、反而持续轮询到超时的问题。
+- 修复参考图为 GIF/SVG 时会构造出 `data:undefined;base64,...` 的问题；现在明确只接受 PNG/JPEG/WebP，并在请求前报错。
+
+### 设置页
+
+- 补齐 `docsUrl` 与 `pollIntervalMs` 两个配置项，UI 字段与 Host `Config` schema 完全对齐。
+- 数值字段按各自范围校验（超时 `1 ~ 2147483647`，轮询间隔 `500 ~ 60000`）；去掉摘要里并不存在的「质量档位」配置项。
+- 文案改为通用的「配置补丁」，兼容 DSH 0.3 通过 profile/home patch 持久化配置的行为。
+
+### 测试与文档
+
+- 重写 `test/smoke.js`：覆盖当前 grsai 原生异步协议（提交、轮询、下载）、终态错误、超时/取消、路径越界/junction 逃逸、文件名清洗、volatile 热更新等 19 项检查；并通过 DSH 0.3 真实的 `Cordis` + `ToolRuntime` + `NativeToolRegistry` 验证工具注册。
+- 新增 `test/client.js`：验证客户端模块注册、`plugins.row.config` slot 键、UI 字段与 Host schema 一致性。
+- 重写中英文 README，修正此前仍描述 OpenAI `/images/generations`、`/images/edits`、`multipart` 与 `responseFormat` 的过时内容。
+- 说明：`0.6.0`–`0.10.0` 的功能变更记录在 GitHub Releases 与 git 历史中。
+
 ## 0.5.2 — 2026-11-03
 
 ### 变更

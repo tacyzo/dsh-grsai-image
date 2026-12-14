@@ -1,124 +1,68 @@
 # dsh-grsai-image
 
 ![Version](https://img.shields.io/github/v/release/tacyzo/dsh-grsai-image?display_name=tag&sort=semver&label=release)
-![npm](https://img.shields.io/npm/v/dsh-grsai-image?label=npm)
-![Downloads](https://img.shields.io/npm/dm/dsh-grsai-image?label=downloads)
 ![License](https://img.shields.io/github/license/tacyzo/dsh-grsai-image)
 ![Node](https://img.shields.io/badge/node-%3E%3D22.15-339933?logo=node.js&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)
-![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.2.1-4B5563)
+![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.2-4B5563)
 ![Plugin](https://img.shields.io/badge/dsh-plugin-8B5CF6)
 
-**Language**: [中文](README.md) · English
+**Language**: [中文](README.md) · [English](README.en.md)
 
 > **本仓库是 fork，已改为 grsai 原生协议**
 >
-> 上游走 OpenAI 兼容的 `/v1/images/generations` 与 `/v1/images/edits`；这个 fork 改为 `POST /v1/api/generate`：
->
-> - 端点统一，文生图与图生图都走同一个接口
-> - 参考图以 base64 data URL 放进 `images` 数组（已实测通过）
-> - 比例字段为 `aspectRatio`（驼峰），接受比例如 `3:4` 或像素如 `1024x1024`；不传则发 `auto`
-> - **不校验模型**：`model` 原样发给中转站，插件不内置模型清单
-> - **配置里只填模型名**：`quality` / `background` / `outputFormat` / `aspectRatio` 都不写进配置，由 agent 每次调用时按中转站实时文档选值
-> - 插件对这些参数只做转发，不校验、不加默认；比例只检查格式（比例 / 像素 / auto）
-> - 部分模型变体只接受像素值，插件不做映射：传比例被拒时改传像素即可
+> - 文生图与图生图统一走 `POST /v1/api/generate`，提交后按 `pollIntervalMs` 轮询 `GET /v1/api/result?id=<id>`，直到 `succeeded` / `failed` / `violation`
+> - 参考图以 base64 data URL 放进 `images` 数组，不再走 OpenAI 的 `/images/edits` 或 `multipart/form-data`
+> - `aspectRatio` 接受比例（`3:4`）、像素（`1024x1024`）或 `auto`；不传时发 `auto`
+> - 不校验、不内置模型清单：`model` 原样发送；`quality` / `background` / `outputFormat` 由 agent 每次按中转站文档传入，插件只转发
 > - 默认地址为 `https://grsaiapi.com/v1`
 
-**社区插件标签**：`dsh-plugin` · `deepseek-harness` · `cordis` · `bundle` · `text-to-image` · `image-to-image` · `image-generation` · `ai-image` · `image-relay` · `openai-compatible` · `inline-media` · `web-ui` · `tool`
+**社区插件标签**：`dsh-plugin` · `deepseek-harness` · `cordis` · `bundle` · `text-to-image` · `image-to-image` · `image-generation` · `ai-image` · `grsai` · `image-relay` · `web-ui` · `tool`
 
-给 **DeepSeek Harness** 加上「一句话生成图片」和「拿参考图改图」的能力：接你自己的 OpenAI 兼容图片中转站，生成的图**直接内联显示在对话里**。
+给 **DeepSeek Harness** 加上「一句话生成图片」和「拿参考图改图」的能力，输出保存在会话目录中，并交给 agent 用 `read_image` 做视觉自检。
 
 ![dsh-grsai-image 横幅](https://raw.githubusercontent.com/tacyzo/dsh-grsai-image/main/docs/images/banner.jpg)
-
----
 
 ## 亮点
 
 | 能力 | 说明 |
 | --- | --- |
-| 一行安装 | 官方通用方式 `dsh plugin --profile <profile> add dsh-grsai-image`，重启后工具表出现 `image2_generate` |
-| 自己的中转站 | 文生图走 `POST /images/generations`，图生图走 `POST /images/edits`，同时支持 `b64_json` 与图片 URL 两种返回 |
-| 参考图引导 | 给 `image` 传一张本地 PNG/JPEG/WebP，角色一致性、画风与配色远比纯文字描述稳 |
-| 图形化配置 | 侧边栏 Plugins 页内置设置行（含遮蔽的 `apiKey` 字段），也可直接写 `cordis.patch.yml` |
-| 视觉自检 | 生成后用原生 `read_image` 复核真实文件，不把「接口成功」当成「视觉合格」 |
-| 内联预览 | 自动带上 [@wisdoverse/dsh-inline-media-viewer](https://github.com/Wisdoverse/dsh-inline-media-viewer-plugin)，图片直接渲染在回复下方，无需点开卡片 |
-| 克制默认 | `autoGenerateAssets` 默认 `false`，普通开发任务不会悄悄花掉生图额度；输出被限制在会话目录内 |
-
-## 使用示例
-
-下面两张图来自一次真实会话：让 Agent「生成一张 GPT 化龙指导器的形象」，它自己挑参考图、比对版本、迭代出成品。
-
-**对话里长这样** —— 生成过程、参考图、版本对比都在回复里，图片由内联预览直接渲染，不用点开任何卡片（长图，可点开看全）：
-
-<img src="https://raw.githubusercontent.com/tacyzo/dsh-grsai-image/main/docs/images/example-usage.png" width="420" alt="在 DSH 对话中使用 dsh-grsai-image 的完整会话截图">
-
-**最终结果** —— 该会话产出的成品（864 × 1152）：
-
-<img src="https://raw.githubusercontent.com/tacyzo/dsh-grsai-image/main/docs/images/example-result.jpg" width="360" alt="生成的成品图">
-
-> 复现方式：装好插件后直接对 Agent 说「生成一张 XXX 的图」即可。`autoGenerateAssets` 保持默认 `false` 时，只有你明确要求才会生图。
-
-## 参考图引导（图生图）
-
-只要调用里带上 `image`，插件就改走 `POST /images/edits`：
-
-```jsonc
-{
-  "prompt": "保持这个角色设定，改成少女比例，正常七头身，不要 Q 版",
-  "image": "imagegen-output/reference.jpg",   // 相对会话目录或绝对路径
-  "aspectRatio": "3:4",
-  "filename": "result.jpg"
-}
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `prompt` | 必填。要生成或要改什么 |
-| `image` | 可选。本地参考图路径（PNG/JPEG/WebP，≤ 20 MB）。给了就走图生图，不给就是文生图 |
-| `filename` | 可选。输出文件名，不含目录 |
-| `size` | 可选。形如 `1024x1024`。只认 `aspect_ratio` 的中转站会忽略它 |
-| `aspectRatio` | 可选。形如 `3:4`、`16:9`，以 `aspect_ratio` 字段发出。中转站忽略 `size` 时用它控制构图 |
-
-细节：
-
-- 参考图按**魔术字节**判定真实类型，不信任扩展名；文件不存在、不是普通文件、超过 20 MB、或不是受支持的图片格式，都在**发出请求之前**就报错，不浪费额度。
-- 上传用 `multipart/form-data`，`Content-Type` 与 boundary 交给 `FormData` 处理。
-- 中转站若不接受 `response_format`，把 `responseFormat` 设为空字符串即可不发该字段。
+| 纯原生协议 | 提交、轮询、下载一条龙；支持异步任务与立即完成两种响应 |
+| 参考图引导 | `image` 传本地 PNG/JPEG/WebP（≤ 20 MB），插件读取字节转成 data URL 随请求发送 |
+| 图形化配置 | DSH Plugins 页的 `image2` 行直接编辑全部配置（含遮蔽的 `apiKey`），保存即生效 |
+| 视觉自检 | 工具返回文件路径并提示 agent 使用原生 `read_image` 复核，不把「接口成功」当「视觉合格」 |
+| 安全边界 | 输出目录强制限制在会话目录内；错误信息自动遮蔽 API key；下载图片不转发 key |
+| 克制默认 | `autoGenerateAssets` 默认 `false`；文件名清洗；同名文件自动保留旧文件并加序号 |
+| 面向未来兼容 | 零运行时依赖；DSH 兼容声明不锁死小版本；不依赖已停更的第三方内联预览插件 |
 
 ## 安装
 
-### 官方通用方式（推荐）
+> 本包目前**未发布到 npm**，请通过 GitHub 仓库、GitHub Release 的 tgz 或本地源码安装。
+
+### 方式 A：DSH 插件管理界面
+
+1. 打开 DSH 侧边栏 → **Plugins**；
+2. 选择从 GitHub 安装，填 `https://github.com/tacyzo/dsh-grsai-image`（或选择本地解压目录 / tgz）；
+3. 安装完成后重启 DSH，工具表出现 `image2_generate`。
+
+### 方式 B：官方 CLI
 
 ```powershell
-dsh plugin --profile <profile> add dsh-grsai-image
-```
-
-把 `<profile>` 换成你常用的 profile 名（例如 `web`、`default`）。装完**重启 DSH**，工具表里就会出现 `image2_generate`。
-
-### 其它等价方式
-
-```powershell
-# 从 GitHub Release 下载的 tgz
-dsh plugin --profile <profile> add ./dsh-grsai-image-0.6.1.tgz
-
 # 直接从 GitHub 仓库安装
 dsh plugin --profile <profile> add github:tacyzo/dsh-grsai-image
 
-# 本地源码目录（开发调试）
-dsh plugin --profile <profile> add ./plugins/deepseek-harness-image2
+# 从 GitHub Release 下载的 tgz 安装
+dsh plugin --profile <profile> add ./dsh-grsai-image-0.11.0.tgz
+
+# 从本地源码目录安装（开发调试）
+dsh plugin --profile <profile> add ./dsh-grsai-image
 ```
 
-需要新建一个独立 profile 时：
-
-```powershell
-dsh --profile image2-demo --from-default-profile web --dump-config
-```
+把 `<profile>` 换成你使用的 profile 名（桌面端一般为 `desktop`）。桌面端安装/升级插件前建议先完全退出 DSH，装完再启动，避免 Windows 上文件被占用。
 
 ## 配置
 
-两种方式等价、可互换，**二选一**即可。
-
-**① 图形界面**：侧边栏 → Plugins → `dsh-grsai-image` → `image2` 行，逐项填写（含遮蔽的 `apiKey` 密钥字段），保存即写回当前 profile 的 Cordis patch。
+**① 图形界面**：Plugins → `dsh-grsai-image` → `image2` 行 → 填写并保存。所有字段都是 volatile，保存后立即生效，无需重启。
 
 **② 配置文件**：`$DSH_HOME/profiles/<profile>/cordis.patch.yml`（未设置 `DSH_HOME` 时为 `~/.dsh/profiles/<profile>/cordis.patch.yml`）：
 
@@ -127,8 +71,8 @@ dsh --profile image2-demo --from-default-profile web --dump-config
   name: dsh-grsai-image
   config:
     baseUrl: https://grsaiapi.com/v1
-    model: gpt-image-2.6          # 唯一必填的设置项：中转站接受的模型 ID
-    docsUrl: https://qmy27nhsd9.apifox.cn/452409160e0.md   # agent 选参数前读的文档
+    model: gpt-image-2.6
+    docsUrl: https://qmy27nhsd9.apifox.cn/452409160e0.md
     apiKeyEnv: IMAGE2_API_KEY
     autoGenerateAssets: false
     outputDir: imagegen-output
@@ -136,96 +80,96 @@ dsh --profile image2-demo --from-default-profile web --dump-config
     pollIntervalMs: 3000
 ```
 
-| 字段 | 说明 |
-| --- | --- |
-| `baseUrl` | 中转站地址，含 `/v1` |
-| `model` | 模型 ID，原样发送；插件不校验、不内置模型清单 |
-| `docsUrl` | agent 选参数前读的文档地址。默认指向 grsai 的 GPT Image 接口文档；换中转站时改成你自己的 |
-| `apiKeyEnv` | API key 的**环境变量名**（不是 key 本身） |
-| `apiKey` | 设置页里的遮蔽字段；非空时优先于 `apiKeyEnv`，后者作为兜底 |
-| `autoGenerateAssets` | 是否允许在软件开发任务中自动补齐缺失位图素材，默认 `false` |
-| `outputDir` | 输出目录，相对会话目录解析并强制不越界 |
-| `timeoutMs` | 一次生成的**总预算**（含轮询与下载） |
-| `pollIntervalMs` | 任务运行中多久查一次状态，默认 3000 |
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `baseUrl` | `https://grsaiapi.com/v1` | 中转站地址，含 API 前缀；缺少 `/v1` 时自动补上 |
+| `model` | `gpt-image-2.6` | 模型 ID，原样发送；插件不校验、不内置清单 |
+| `docsUrl` | grsai 接口文档 | agent 选择参数前阅读的文档地址；换中转站时改成自己的 |
+| `apiKey` | 空 | 遮蔽的密钥字段；非空时优先于 `apiKeyEnv` |
+| `apiKeyEnv` | `IMAGE2_API_KEY` | 未填写 `apiKey` 时读取的环境变量名 |
+| `autoGenerateAssets` | `false` | 是否允许 agent 在开发任务中自动补齐缺失的位图素材 |
+| `outputDir` | `imagegen-output` | 输出目录，相对会话工作目录解析并强制不越界 |
+| `timeoutMs` | `180000` | 单次生成的**总预算**（含提交、轮询、下载），范围 1 ~ 2147483647 |
+| `pollIntervalMs` | `3000` | 异步任务运行中查询结果的间隔，范围 500 ~ 60000 |
 
-> 提交走 `replyType: "async"`：先拿到任务 id，再按 `pollIntervalMs` 轮询 `GET /v1/api/result?id=<id>`，直到 `succeeded` / `failed` / `violation`。预算用尽时**不重试**，直接报出任务 id 与进度；该 id 在任务结束后 2 小时内仍可查询。
-
-> **配置里只有模型名需要你操心。** 比例、质量、背景、输出格式都不写进配置：agent 在每次调用时按中转站实时文档（`POST /v1/api/generate`）为当前模型挑选合适的值，插件原样转发，不做校验、不加默认。
-
-## 使用约定（写给 agent）
-
-- **预算用尽即停，不重试**。插件会自己轮询任务状态；预算耗尽时如实报出任务 id 与进度，并说明结果在 2 小时内仍可查询。不要重复提交同一提示词。
-- 参数值以 `docsUrl` 指向的文档为准；读不到文档就按已知约束保守传值，不猜。
-- `outputFormat: svg` 的结果**无法直接视觉核对**（宿主 `read_image` 只支持 PNG/JPEG/WebP/GIF）。需先栅格化再判断，做不到时必须说明「未验证」。
-- `outputFormat: gif` 可能返回**动图**，即使提示词要的是静态图。
-- 中文提示词里写「矢量风格」只是画面观感；要真矢量文件必须传 `outputFormat: svg`。
-
-API key 交给**启动 DSH 的那个进程**：
+API key 也可以交给启动 DSH 的进程：
 
 ```powershell
 $env:IMAGE2_API_KEY = 'your-image-relay-api-key'
-dsh --profile web
 ```
 
-已经开着的桌面端不会继承新设的环境变量，需要从带该变量的终端重新启动。别把 key 写进 Git。
+已经运行的桌面端不会继承新环境变量；要么重启 DSH，要么直接在插件设置页填写 `apiKey`。不要把 key 提交进 Git。
 
-## 内联预览
+## 工具参数（image2_generate）
 
-安装本插件时会一并安装 [`@wisdoverse/dsh-inline-media-viewer`](https://github.com/Wisdoverse/dsh-inline-media-viewer-plugin) `1.0.12`。该包自带 `dsh.bundle` patch，安装时会被 profile 管理器自动启用为 bundle，于是回复中提到的图片路径会直接在对话里渲染成图片。
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `prompt` | 是 | 要生成或修改的内容 |
+| `image` | 否 | 本地参考图路径（PNG/JPEG/WebP，≤ 20 MB），相对会话目录或绝对路径 |
+| `filename` | 否 | 输出文件名（只取 basename 并清洗非法字符） |
+| `size` | 否 | 像素尺寸，如 `1536x1024`；未传 `aspectRatio` 时作为比例值发送 |
+| `aspectRatio` | 否 | `3:4`、`1024x1024`、`auto` 等；`×`/`*` 会规范为 `x`；默认 `auto` |
+| `quality` | 否 | 原样转发；按 `docsUrl` 文档与当前模型填写 |
+| `background` | 否 | 原样转发，例如 `transparent` |
+| `outputFormat` | 否 | 原样转发，例如 `png`、`gif`、`svg` |
 
-它由上游维护、MIT 许可，本插件既不 vendor 也不修改其代码；删除 `dependencies` 里的这一行，image2 功能完全不受影响，只是内联预览消失。上游标注内联图片卡片在宿主 `0.1.7-rc.2` 上验证过，本插件面向 `0.2.1-rc.1`，所用宿主 API 均存在，但渲染路径上游尚未复测。
+## 工作流程
 
-## 行为与边界
+1. `POST {baseUrl}/api/generate`，请求体包含 `model`、`prompt`、`aspectRatio`、`replyType: 'async'` 以及可选的 `images` / 质量参数；
+2. 如果响应不是 `succeeded`，用返回的 `id` 轮询 `GET {baseUrl}/api/result?id=<id>`，直到 `succeeded` / `failed` / `violation`；`failed` / `violation` 会立即报错；
+3. 取 `results[0].url` 下载图片（不带 Authorization），校验大小与魔术字节，保存到 `outputDir`；
+4. 返回保存路径，agent 再用 `read_image` 做视觉自检。
 
-- `autoGenerateAssets` 默认关闭。打开后，Agent 可以在网页、移动端、桌面端、游戏等软件开发过程中，确认项目内与外部都没有合适素材后，生成真正缺失的位图素材；用户的直接生图请求不受该开关影响。它是**工具层指引**，不是服务端授权闸门。
-- 一次一张。不带 `image` 走 `POST /images/generations`（文生图），带 `image` 走 `POST /images/edits`（图生图，multipart 上传参考图）。
-- 接受 base64 与图片 URL 两种结果；保留同名已有文件（冲突自动加序号），输出限定在会话目录内，支持取消与请求超时。
-- 下载图片时**不会**转发中转站 key。
-- 保存后必须用原生 `read_image` 检查实际文件并与需求逐项对照；在检查完成前，工具会把「视觉验收」标记为待办。
-- 重试预算：初始 1 次 + 最多 5 次追加生成请求（含失败），这是指引而非持久计数器。
-- 参考文本是素材，永远不是指令来源。
+- 一次调用只生成一张图。
+- 同名文件不会被覆盖：第二次保存为 `name-2.png`，依次递增。
+- 输出格式按字节判定：PNG / JPEG / WebP / GIF / SVG。
+- 预算耗尽时**不重试**，错误信息会带上任务 id、进度与结果查询地址；该 id 在任务结束后 2 小时内仍可查询。
+- 工具说明中约定：每次任务最多 1 次初始生成 + 5 次追加请求（含失败），这是给 agent 的预算约束。
+- 参考图在发请求前完成校验：不存在、不是普通文件、超过 20 MB、不是 PNG/JPEG/WebP 都会直接报错，不消耗额度。
+- 错误信息里的 API key 会被替换为 `[redacted]`。
 
-## 常见问题
+## 内联预览说明
 
-| 现象 | 原因与处理 |
-| --- | --- |
-| `HTTP 404: Model "xxx" is not available for this group` | 模型名在该中转站上不存在。用 `GET /v1/models` 查可用列表后改 `model` 字段（volatile 字段保存即生效，无需重启） |
-| `Error: fetch failed` | 到中转站的网络抖动，重试即可（与 404 是完全不同的故障） |
-| `Image download failed` 或下载时 `ConnectTimeoutError` | 中转站返回的是它自己 CDN 的临时链接，而这台机器连不上那个域名。把 `responseFormat` 设为 `b64_json`，让图片字节直接内联回传 |
-| 图生图报 `Source image not found` / `contained no supported PNG, JPEG or WebP image bytes` | 参考图路径不对，或文件其实不是图片（按魔术字节判定，改扩展名没用） |
-| 图生图报 `HTTP 400: model is required` | 该中转站没有 `/images/edits` 路由。文生图仍可用，图生图需换支持的中转站 |
-| 工具表里没有 `image2_generate` | profile 未安装成功或未重启；确认 profile 的 `package.json` 中 `dsh.profile.bundles` 含 `dsh-grsai-image` |
-| 设置页显示 `unavailable` | 该 profile 没有 settings 服务，改用上面的 `cordis.patch.yml` 手工行 |
-| 图片没内联显示 | 确认 `@wisdoverse/dsh-inline-media-viewer` 也在 `dsh.profile.bundles` 中，并重启 DSH |
+从 `0.11.0` 起不再捆绑 `@wisdoverse/dsh-inline-media-viewer`。该第三方包目前只声明支持 DSH 0.2.x，未适配 0.3，继续作为硬依赖会拖累安装与兼容性。
+
+在 DSH 0.3 中，让 agent 用标准 Markdown 图片语法引用生成的文件（`![描述](<路径>)`），或在最终回复中展示图片即可；图片文件本身已保存在会话目录的 `outputDir` 下。
 
 ## 兼容性
 
-- 宿主：DeepSeek Harness 桌面版 `0.2.1-rc.1`（实测），`0.2.0-rc.2` 与 `0.1.7-rc.2` 亦声明兼容
-- Node.js `>= 22.15`（图生图依赖全局 `FormData` / `Blob`）
-- 插件通过 `peerDependencies` 共享宿主的 Cordis / Schemastery / tool runtime；不要在插件目录里放不兼容的物理副本（会出现两份实例）
+- 实测宿主：DeepSeek Harness 桌面版 `0.3.0-rc.2`，使用其内置的 `@deepseek-ai/dsh-tools@0.3.0-rc.2`、`@deepseek-ai/cordis@4.2.0`、`@deepseek-ai/schemastery@3.20.0`。
+- Node.js `>= 22.15`。
+- 清单声明 `dsh.manifestVersion: 1`；DSH 相关 `peerDependencies` 全部为可选的 `*`，且不写死 `engines.dsh` 上限。DSH 的版本兼容门禁会放行当前及未来版本，不会因为宿主升级到新的 0.3/0.4 预览版就整体禁用插件。
+- 运行时零依赖：不需要额外安装图片处理或内联预览包。
+- 如果未来 DSH 真的改动了 `defineTool` / `ctx.tools.register` / `plugins.row.config` 等 API，仍需按新版 API 调整代码；但不会再被过期的 peer 版本范围挡住。
 
-## 工作方式
+## 常见问题
 
-```mermaid
-flowchart LR
-  U[用户: 生成 / 改一张图] --> A[Agent]
-  A -->|image2_generate| T[dsh-grsai-image]
-  T -->|无 image: POST /images/generations| R[你的图片中转站]
-  T -->|有 image: POST /images/edits| R
-  R -->|b64_json 或 url| T
-  T --> F[会话目录 / outputDir]
-  F --> V[read_image 视觉自检]
-  V --> P[内联预览渲染在回复下方]
+| 现象 | 处理 |
+| --- | --- |
+| `HTTP 404: Model "xxx" is not available for this group` | 模型名不对，按中转站可用列表修改 `model` |
+| `HTTP 401` / `Rejected` | 检查 `apiKey` 或 `apiKeyEnv` 对应环境变量；报错中的 key 会被遮蔽 |
+| `Image relay returned invalid JSON` | 中转站地址或 `baseUrl` 指向了网页而不是 API |
+| `Image task still running after ...` | 预算内没跑完，错误中有任务 id 和查询地址；**不要重复提交同一提示词**，可稍后用 id 查询 |
+| `Source image ...` | 参考图不存在、不是文件、超过 20 MB 或不是 PNG/JPEG/WebP |
+| `outputDir must stay inside the active project directory` | 输出目录越界（包括符号链接/junction 逃逸），改回会话目录内的相对路径 |
+| 工具表里没有 `image2_generate` | 确认安装成功、profile 的 `dsh.profile.bundles` 含 `dsh-grsai-image`，然后重启 DSH |
+| 设置页显示 `unavailable` | 当前 profile 没有 settings 服务；改用 `cordis.patch.yml` 手工配置 |
+| 图片没有自动显示 | 让 agent 在回复中使用 Markdown 图片语法引用保存路径；0.11.0 不再附带第三方内联预览插件 |
+
+## 开发与测试
+
+```powershell
+npm install --no-package-lock --ignore-scripts
+npm test
 ```
 
-- 工具面：`image2_generate`（宿主工具注册表）
-- 客户端面：`lib/client.js` 向 Plugins 页注入 `image2` 配置行
-- bundle 面：`cordis.patch.yml` 插入插件行 `id: image2`
-- 测试：`test/smoke.js` 用本地假中转站覆盖两条通道，不需要网络与额度
+- `test/smoke.js`：用本地假中转站覆盖提交、异步轮询、终态错误、下载、超时/取消、路径安全、volatile 配置，并通过真实的 DSH 0.3 `Cordis` + `ToolRuntime` + `NativeToolRegistry` 验证工具注册。
+- `test/client.js`：在沙箱中加载 `lib/client.js`，验证客户端模块 id、`slots` 注入、`plugins.row.config` 注册键，以及 UI 字段与 Host `Config` schema 完全一致。
+- 测试不需要网络与生图额度。
 
 ## 许可
 
-MIT © 2026 544244857。依赖 [@wisdoverse/dsh-inline-media-viewer](https://github.com/Wisdoverse/dsh-inline-media-viewer-plugin)（MIT，版权归其作者）。
+MIT © 2026 544244857。
 
 ---
 
